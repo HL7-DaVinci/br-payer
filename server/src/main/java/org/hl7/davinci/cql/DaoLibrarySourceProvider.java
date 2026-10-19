@@ -1,7 +1,6 @@
 package org.hl7.davinci.cql;
 
 import java.util.List;
-import java.util.Set;
 
 import org.cqframework.cql.cql2elm.LibrarySourceProvider;
 import org.hl7.elm.r1.VersionedIdentifier;
@@ -30,14 +29,6 @@ public class DaoLibrarySourceProvider implements LibrarySourceProvider {
   private static final Logger logger = LoggerFactory.getLogger(DaoLibrarySourceProvider.class);
   private static final String CQL_CONTENT_TYPE = "text/cql";
 
-  // Libraries bundled on the classpath (resolved by the translator's built-in FhirLibrarySourceProvider)
-  private static final Set<String> CLASSPATH_LIBRARIES = Set.of("FHIRHelpers");
-
-  /** Check if a library name is provided on the classpath (not stored in the repository). */
-  public static boolean isClasspathLibrary(String name) {
-    return name != null && CLASSPATH_LIBRARIES.contains(name);
-  }
-
   private final DaoRegistry daoRegistry;
 
   public DaoLibrarySourceProvider(DaoRegistry daoRegistry) {
@@ -48,10 +39,6 @@ public class DaoLibrarySourceProvider implements LibrarySourceProvider {
   public Source getLibrarySource(VersionedIdentifier libraryIdentifier) {
     String name = libraryIdentifier.getId();
     String version = libraryIdentifier.getVersion();
-
-    if (CLASSPATH_LIBRARIES.contains(name)) {
-      return null;
-    }
 
     SearchParameterMap searchParams = new SearchParameterMap();
     searchParams.add("name", new StringParam(name).setExact(true));

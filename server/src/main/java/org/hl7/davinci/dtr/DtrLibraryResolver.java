@@ -87,20 +87,6 @@ public class DtrLibraryResolver {
     }
     visited.add(canonical);
 
-    // Skip classpath-provided libraries (e.g. FHIRHelpers) - not stored in the repository
-    String[] parts = FhirUtil.parseCanonical(canonical);
-    if (parts.length > 0) {
-      String baseUrl = parts[0];
-      int lastSlash = baseUrl.lastIndexOf('/');
-      if (lastSlash >= 0) {
-        String name = baseUrl.substring(lastSlash + 1);
-        if (DaoLibrarySourceProvider.isClasspathLibrary(name)) {
-          logger.debug("Skipping classpath library: {}", canonical);
-          return;
-        }
-      }
-    }
-
     Library library = FhirUtil.resolveByCanonical(daoRegistry, Library.class, canonical);
     if (library == null) {
       String warning = "Library not found: " + canonical;

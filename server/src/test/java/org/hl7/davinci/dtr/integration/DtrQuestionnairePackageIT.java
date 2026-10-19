@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.TimeUnit;
 
 import org.hl7.davinci.common.FhirUtil;
@@ -37,6 +39,7 @@ import org.hl7.fhir.r4.model.Questionnaire;
 import org.hl7.fhir.r4.model.QuestionnaireResponse;
 import org.hl7.fhir.r4.model.QuestionnaireResponse.QuestionnaireResponseItemComponent;
 import org.hl7.fhir.r4.model.Reference;
+import org.hl7.fhir.r4.model.RelatedArtifact;
 import org.hl7.fhir.r4.model.Resource;
 import org.hl7.fhir.r4.model.StringType;
 import org.junit.jupiter.api.BeforeAll;
@@ -263,6 +266,42 @@ class DtrQuestionnairePackageIT {
           .anyMatch(lib -> lib.getContent().stream()
               .anyMatch(c -> "application/elm+json".equals(c.getContentType()) && c.hasData()));
       assertTrue(hasElm, "At least one library should have ELM content");
+    }
+
+    @Test
+    @Timeout(value = 60, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @DisplayName("Every Library depends-on reference is itself packaged")
+    void questionnaire_dependsOnLibrariesArePackaged() {
+      List<CanonicalType> canonicals = List.of(new CanonicalType(Q_CANONICAL));
+
+      Parameters result = dtrPackageService.generatePackages(
+          testCoverage, List.of(), canonicals, null, null);
+
+      Bundle bundle = extractPackageBundle(result);
+      assertNotNull(bundle);
+
+      List<Library> libraries = bundle.getEntry().stream()
+          .map(e -> e.getResource())
+          .filter(Library.class::isInstance)
+          .map(Library.class::cast)
+          .toList();
+      Set<String> packagedUrls = libraries.stream()
+          .map(Library::getUrl)
+          .collect(Collectors.toSet());
+
+      List<String> dependsOn = libraries.stream()
+          .flatMap(lib -> lib.getRelatedArtifact().stream())
+          .filter(ra -> ra.getType() == RelatedArtifact.RelatedArtifactType.DEPENDSON)
+          .map(RelatedArtifact::getResource)
+          .filter(res -> res != null && res.contains("/Library/"))
+          .toList();
+
+      assertFalse(dependsOn.isEmpty(), "Expected at least one Library depends-on reference");
+      for (String canonical : dependsOn) {
+        String baseUrl = canonical.split("\\|")[0];
+        assertTrue(packagedUrls.contains(baseUrl),
+            "Library referenced by depends-on is missing from the package: " + canonical);
+      }
     }
 
     @Test

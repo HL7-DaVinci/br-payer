@@ -123,29 +123,6 @@ class DtrLibraryResolverTest {
   }
 
   @Test
-  @DisplayName("FHIRHelpers dependency: skipped without warning or repository lookup")
-  void classpathLibrary_skipped() {
-    Library mainLib = createLibraryWithElm("main-lib", "http://example.org/Library/main", "1.0");
-    mainLib.addRelatedArtifact()
-        .setType(RelatedArtifact.RelatedArtifactType.DEPENDSON)
-        .setResource("http://hl7.org/fhir/Library/FHIRHelpers|4.0.1");
-
-    // Only one search call should occur (for main lib), none for FHIRHelpers
-    when(mockLibDao.searchForResources(any(), any())).thenReturn(List.of(mainLib));
-
-    Questionnaire q = new Questionnaire();
-    q.addExtension(new Extension(CQF_LIBRARY_EXT,
-        new CanonicalType("http://example.org/Library/main|1.0")));
-
-    DtrLibraryResolver.LibraryResolution resolution = resolver.resolveLibraries(q);
-
-    assertEquals(1, resolution.libraries().size());
-    assertTrue(resolution.warnings().isEmpty(), "No warnings should be emitted for classpath libraries");
-    // Only one search call (for the main library)
-    verify(mockLibDao, times(1)).searchForResources(any(), any());
-  }
-
-  @Test
   @DisplayName("Missing library: warning, continue")
   void missingLibrary_warning() {
     when(mockLibDao.searchForResources(any(), any())).thenReturn(List.of());
