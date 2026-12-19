@@ -4,6 +4,7 @@ import type {
   ReviewActionCode,
   TimelineEntry,
 } from "@/lib/pas-types";
+import { isTimelineEntryPended } from "@/lib/pas-types";
 
 // =============================================================================
 // Reducer
@@ -54,10 +55,14 @@ function buildAuthorizationGroups(
     ([authorizationId, groupEntries]) => {
       // Current review action is from the most recent non-error entry
       let currentReviewAction: ReviewActionCode | null = null;
+      let latestEntry: TimelineEntry | null = null;
       for (let i = groupEntries.length - 1; i >= 0; i--) {
-        if (!groupEntries[i].error && groupEntries[i].reviewAction) {
-          currentReviewAction = groupEntries[i].reviewAction;
-          break;
+        if (!groupEntries[i].error) {
+          latestEntry = groupEntries[i];
+          if (groupEntries[i].reviewAction) {
+            currentReviewAction = groupEntries[i].reviewAction;
+            break;
+          }
         }
       }
 
@@ -65,7 +70,10 @@ function buildAuthorizationGroups(
         authorizationId,
         entries: groupEntries,
         currentReviewAction,
-        isPended: currentReviewAction === "A4",
+        // Pended when ANY service line in the most recent entry is still
+        // pended — a mixed outcome is not resolved just because the first
+        // (or summary) code is not A4.
+        isPended: latestEntry ? isTimelineEntryPended(latestEntry) : false,
       };
     },
   );

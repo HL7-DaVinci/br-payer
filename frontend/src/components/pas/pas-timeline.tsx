@@ -38,9 +38,13 @@ export function PasTimeline({
   // Build a lookup of authorizationId -> group color for left border
   const authBorderColors = new Map<string, string>();
   for (const group of authorizationGroups) {
-    const color = group.currentReviewAction
-      ? REVIEW_ACTIONS[group.currentReviewAction].borderClass
-      : "border-gray-300 dark:border-gray-700";
+    // A group with any pended service line is shown as pended, never with
+    // the (possibly certified) summary code's colour alone.
+    const color = group.isPended
+      ? REVIEW_ACTIONS.A4.borderClass
+      : group.currentReviewAction
+        ? REVIEW_ACTIONS[group.currentReviewAction].borderClass
+        : "border-gray-300 dark:border-gray-700";
     authBorderColors.set(group.authorizationId, color);
   }
 
