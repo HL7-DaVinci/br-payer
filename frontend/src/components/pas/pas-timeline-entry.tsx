@@ -4,6 +4,8 @@ import { PasReviewActionBadge } from "@/components/pas/pas-review-action-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
+  describeReviewStatus,
+  isTimelineEntryPended,
   type PasError,
   REVIEW_ACTIONS,
   type ReviewActionCode,
@@ -65,11 +67,15 @@ export const PasTimelineEntry = memo(function PasTimelineEntry({
   onViewJson,
 }: PasTimelineEntryProps) {
   const sourceConfig = SOURCE_LABELS[entry.source] ?? SOURCE_LABELS.user;
-  const dotClass = entry.reviewAction
-    ? REVIEW_ACTIONS[entry.reviewAction].dotClass
-    : entry.error
-      ? "bg-red-500"
-      : "bg-gray-300";
+  // A mixed entry with any pended line shows the pended dot, not the
+  // summary (first) code's colour.
+  const dotClass = isTimelineEntryPended(entry)
+    ? REVIEW_ACTIONS.A4.dotClass
+    : entry.reviewAction
+      ? REVIEW_ACTIONS[entry.reviewAction].dotClass
+      : entry.error
+        ? "bg-red-500"
+        : "bg-gray-300";
   const claimId = entry.requestBundle
     ? extractClaimId(entry.requestBundle)
     : null;
@@ -151,7 +157,7 @@ export const PasTimelineEntry = memo(function PasTimelineEntry({
                   Auth# {entry.authorizationNumber}
                 </span>
               )}
-              {entry.reviewAction === "A4" && entry.adminRefNumber && (
+              {isTimelineEntryPended(entry) && entry.adminRefNumber && (
                 <span className="text-[10px] text-muted-foreground font-mono">
                   Admin# {entry.adminRefNumber}
                 </span>
@@ -167,8 +173,10 @@ export const PasTimelineEntry = memo(function PasTimelineEntry({
                 </span>
               )}
             </div>
-            {/* PreAuth validity period for approved items */}
-            {(entry.reviewAction === "A1" || entry.reviewAction === "A6") &&
+            {/* PreAuth validity period for approved items — not shown while
+                any service line is still pended (mixed outcome) */}
+            {!isTimelineEntryPended(entry) &&
+              (entry.reviewAction === "A1" || entry.reviewAction === "A6") &&
               entry.preAuthPeriod && (
                 <div className="text-[10px] text-muted-foreground">
                   Valid:{" "}
@@ -214,11 +222,13 @@ export const PasTimelineEntry = memo(function PasTimelineEntry({
               size="sm"
               className="h-6 text-[10px] px-2"
               onClick={() => {
+                // Error takes precedence. Otherwise the status describes
+                // the whole entry: a mixed entry (some lines decided, one
+                // still pended) reads "Mixed decisions — pending" in
+                // either item order, never the first line's label alone.
                 const status = entry.error
                   ? `Error ${(entry.error as PasError).status ?? ""}`
-                  : entry.reviewAction
-                    ? REVIEW_ACTIONS[entry.reviewAction].label
-                    : "";
+                  : (describeReviewStatus(entry) ?? "");
                 const title = entry.operation
                   ? `${entry.operation} Response`
                   : "Notification";

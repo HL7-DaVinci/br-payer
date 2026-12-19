@@ -53,6 +53,7 @@ import { usePasSubscription } from "@/hooks/use-pas-subscription";
 import { usePasSuggestions } from "@/hooks/use-pas-suggestions";
 import { usePasTimeline } from "@/hooks/use-pas-timeline";
 import { PAS_RESTHOOK_ENABLED, PAS_WEBSOCKET_ENABLED } from "@/lib/fhir-config";
+import { registerSubmitInquiryBundle } from "@/lib/pas-submit";
 import type {
   AutoPollConfig,
   PasError,
@@ -455,21 +456,16 @@ function PasPage() {
             );
             addEntry(entry);
 
-            // If pended, store the inquiry bundle for auto-poll
-            if (
-              entry.reviewAction === "A4" &&
-              entry.authorizationId &&
-              selectedScenario
-            ) {
-              const inquiryVariant = selectedScenario.variants.find(
-                (v) => v.operation === "$inquire",
+            // If any service line is pended, register the inquiry bundle
+            // for auto-poll. The decision and the map update live in the
+            // production helper registerSubmitInquiryBundle (lib/pas-submit)
+            // so the regression tests exercise this exact code path.
+            if (selectedScenario) {
+              registerSubmitInquiryBundle(
+                entry,
+                selectedScenario.variants,
+                inquiryBundleMapRef.current,
               );
-              if (inquiryVariant) {
-                inquiryBundleMapRef.current.set(
-                  entry.authorizationId,
-                  inquiryVariant.bundle,
-                );
-              }
             }
           },
           onError: (err) => {

@@ -224,7 +224,8 @@ interface FhirAdjudication {
 }
 
 interface FhirClaimResponseItem {
-  sequence?: number;
+  /** FHIR R4 ClaimResponse.item.itemSequence — the service line number. */
+  itemSequence?: number;
   extension?: FhirExtension[];
   adjudication?: FhirAdjudication[];
 }
@@ -345,7 +346,12 @@ export function extractAllItemReviewActions(
   const actions: ItemReviewAction[] = [];
 
   for (const item of cr.item) {
-    const sequence = item.sequence ?? actions.length + 1;
+    // Service lines are identified by FHIR itemSequence, never by array
+    // position: response item order is not guaranteed to match the request.
+    // An item without an itemSequence cannot be labelled reliably, so it is
+    // skipped rather than assigned a positional sequence.
+    const sequence = item.itemSequence;
+    if (sequence === undefined) continue;
 
     for (const adj of item.adjudication ?? []) {
       const reviewAction = findExtension(adj.extension, PAS_EXT.REVIEW_ACTION);
@@ -369,6 +375,55 @@ export function extractAllItemReviewActions(
   }
 
   return actions.length >= 2 ? actions : null;
+}
+
+/**
+ * True when any individual service line is still pended (A4).
+ * Monitoring eligibility is an any-item property — matching the server-side
+ * PasSubmitService any-item-pended semantics — not a property of the first
+ * item's code alone.
+ */
+export function hasPendedItemReviewAction(
+  actions: ItemReviewAction[] | null | undefined,
+): boolean {
+  return actions?.some((action) => action.code === "A4") ?? false;
+}
+
+/**
+ * True when a timeline entry leaves any service line pended: either its
+ * summary review action is A4, or any preserved per-item decision is A4.
+ * A mixed outcome (e.g. one line certified, another pended) is pended —
+ * it must never be treated as fully certified or resolved.
+ */
+export function isTimelineEntryPended(
+  entry: Pick<TimelineEntry, "reviewAction" | "itemReviewActions">,
+): boolean {
+  return (
+    entry.reviewAction === "A4" ||
+    hasPendedItemReviewAction(entry.itemReviewActions)
+  );
+}
+
+/**
+ * Human-readable status for a timeline entry, used in the Response
+ * viewer's description. When the preserved per-item decisions contain
+ * both a pended line (A4) and at least one decided line, the entry is
+ * mixed: it reads "Mixed decisions — pending" regardless of item order,
+ * so identical service decisions never present as "Certified" in one
+ * order and "Pended" in another. Homogeneous and single-line entries
+ * keep the summary code's label. The scalar extractor itself is
+ * unchanged; this only describes an entry for display.
+ */
+export function describeReviewStatus(
+  entry: Pick<TimelineEntry, "reviewAction" | "itemReviewActions">,
+): string | null {
+  const actions = entry.itemReviewActions;
+  if (actions && actions.length >= 2) {
+    const hasPended = actions.some((action) => action.code === "A4");
+    const hasDecided = actions.some((action) => action.code !== "A4");
+    if (hasPended && hasDecided) return "Mixed decisions — pending";
+  }
+  return entry.reviewAction ? REVIEW_ACTIONS[entry.reviewAction].label : null;
 }
 
 /**
