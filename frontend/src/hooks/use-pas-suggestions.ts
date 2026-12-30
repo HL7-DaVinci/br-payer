@@ -30,7 +30,21 @@ export function usePasSuggestions(
       }
     }
 
-    if (!latestGroup?.currentReviewAction) return [];
+    if (!latestGroup) return [];
+
+    // Any pended service line keeps the authorization in monitoring,
+    // even when the summary code is not A4 (mixed outcome).
+    if (latestGroup.isPended) {
+      return [
+        {
+          operation: "$inquire",
+          payloadType: "inquiry",
+          reason: "Check authorization status",
+        },
+      ];
+    }
+
+    if (!latestGroup.currentReviewAction) return [];
 
     switch (latestGroup.currentReviewAction) {
       case "A4":
