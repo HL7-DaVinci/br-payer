@@ -68,15 +68,15 @@ steps:
       password:
         from_secret: docker_password
       target: hlseven/davinci-br-payer:latest
-      template: hlseven/davinci-br-payer:master-OS-ARCH
+      template: hlseven/davinci-br-payer:main-OS-ARCH
       platforms:
         - linux/amd64
         - linux/arm64
       exclude:
-        - master
+        - main
 trigger:
   branch:
     include:
-      - master
+      - main
   status:
     - success
